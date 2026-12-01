@@ -44,7 +44,7 @@ const globalSt = StyleSheet.create({
   },
   celdaEnt: {
     padding: 5,
-    width: "90px",
+    width: "90",
     alignItems: "center",
     borderBottomColor: "black",
     borderBottomWidth: 2,
@@ -53,7 +53,7 @@ const globalSt = StyleSheet.create({
   },
   celdaSal: {
     padding: 5,
-    width: "90px",
+    width: "90",
     alignItems: "center",
     borderBottomColor: "black",
     borderBottomWidth: 2,

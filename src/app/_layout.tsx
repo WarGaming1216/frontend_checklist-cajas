@@ -13,8 +13,12 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" options={{ headerTitle: "Inicio" }} />
         <Stack.Screen
-          name="formatoInsCaja/[id]"
+          name="formatoInsCaja/caja"
           options={{ headerTitle: "Inspección de caja" }}
+        />
+        <Stack.Screen
+          name="formatoInsCaja/historico"
+          options={{ headerTitle: "Histórico de cajas" }}
         />
       </Stack>
     </View>

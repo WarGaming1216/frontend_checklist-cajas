@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "checklist-formato-inspeccion-cajas",
-    "slug": "checklist-formato-inspeccion-cajas",
+    "name": "Checklists Zinergia",
+    "slug": "checklists-zinergia",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -17,7 +17,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.zinergia.checklists"
     },
     "web": {
       "output": "server",
@@ -37,6 +38,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "fc8b245a-3418-498c-ac43-6af8e23d9dc9"
+      }
     }
   }
 }

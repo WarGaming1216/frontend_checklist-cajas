@@ -17,6 +17,8 @@ import {
 import { Dropdown } from "react-native-element-dropdown";
 import globalSt from "../../styles/styles";
 
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://192.168.88.206:8000";
+
 const lineas = [
   { nombre: "Flota interna" },
   { nombre: "Valadez" },
@@ -185,8 +187,8 @@ export default function Caja() {
       }
 
       const url = esModoSalida
-        ? `http://192.168.88.206:8000/api/inspecciones/${id}`
-        : "http://192.168.88.206:8000/api/inspecciones";
+        ? `${API_URL}/api/inspecciones/${id}`
+        : `${API_URL}/api/inspecciones`;
 
       const method = esModoSalida ? "PUT" : "POST";
 
@@ -254,9 +256,7 @@ export default function Caja() {
 
     const cargarInspeccion = async () => {
       try {
-        const res = await fetch(
-          `http://192.168.88.206:8000/api/inspecciones/${id}`,
-        );
+        const res = await fetch(`${API_URL}/api/inspecciones/${id}`);
         if (!res.ok) throw new Error("No se pudo cargar la inspección");
 
         const data = await res.json();

@@ -12,6 +12,8 @@ import {
   View,
 } from "react-native";
 
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://192.168.88.206:8000";
+
 interface InspeccionResumen {
   id: number;
   linea_transportista: string;
@@ -34,7 +36,7 @@ export default function Historico() {
     try {
       setRefrescando(true);
 
-      const baseUrl = "http://192.168.88.206:8000/api/inspecciones?limite=20";
+      const baseUrl = `${API_URL}/api/inspecciones?limite=20`;
       const url = textoBusqueda.trim()
         ? `${baseUrl}&caja=${encodeURIComponent(textoBusqueda.trim())}`
         : baseUrl;

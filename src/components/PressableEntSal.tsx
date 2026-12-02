@@ -13,10 +13,12 @@ export function SelectorEstado({
   valor,
   onChange,
   style,
+  disabled,
 }: {
   valor: string;
   onChange: (nuevoValor: string) => void;
   style?: any;
+  disabled?: boolean;
 }) {
   const ciclarEstado = () => {
     const idxActual = ESTADOS.indexOf(valor as any);
@@ -35,6 +37,7 @@ export function SelectorEstado({
           alignItems: "center",
         },
       ]}
+      disabled={disabled}
     >
       <Text style={{ fontWeight: "bold", fontSize: 16 }}>{valor}</Text>
     </Pressable>

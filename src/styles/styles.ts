@@ -141,6 +141,28 @@ const globalSt = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
   },
+  menuButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    minHeight: 82,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: "#cbd5e1",
+    gap: 16,
+    elevation: 3,
+    shadowColor: "#0f172a",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+  },
+  buttonTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#0f172a",
+  },
 });
 
 export default globalSt;

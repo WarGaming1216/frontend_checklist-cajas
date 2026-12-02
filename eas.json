@@ -12,11 +12,17 @@
       "android": {
         "buildType": "apk"
       },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://backend-checklist-zinergia.onrender.com"
+      },
       "distribution": "internal"
     },
     "production": {
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://backend-checklist-zinergia.onrender.com"
       },
       "autoIncrement": true
     }

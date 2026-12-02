@@ -137,7 +137,10 @@ const crearEstadoInicial = (): EstadoFormulario => {
 };
 
 export default function Caja() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, soloLectura } = useLocalSearchParams<{
+    id?: string;
+    soloLectura?: string;
+  }>();
   const [auditor, setAuditor] = useState("");
   const [numCaja, setNumCaja] = useState("");
   const [numEcon, setNumEcon] = useState("");
@@ -226,8 +229,17 @@ export default function Caja() {
       alert(
         `Inspección #${result.id} guardada (Daños: ${hayDanos ? "SÍ" : "NO"})`,
       );
-
-      router.push("/formatoInsCaja/caja");
+      esModoSalida
+        ? router.replace("/formatoInsCaja/historico")
+        : [
+            setAuditor(""),
+            setNumCaja(""),
+            setNumEcon(""),
+            setLineaTrs("Flota interna"),
+            setTipoC("40"),
+            setEjes(true),
+          ];
+      hacerScrollAlInicio;
     } catch (error: any) {
       alert(`Error al conectar: ${error.message}`);
     }
@@ -290,6 +302,13 @@ export default function Caja() {
     }, 150);
   };
 
+  const hacerScrollAlInicio = () => {
+    // Pequeño delay para dar tiempo a que el teclado termine de desplegarse en Android
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTop;
+    }, 150);
+  };
+
   // Función pura que evalúa los 80 campos + las fotos
   const evaluarDanos = (
     datosInspeccion: EstadoFormulario,
@@ -319,6 +338,25 @@ export default function Caja() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 100 }}
       >
+        <View
+          style={{
+            width: "10%",
+            maxHeight: 40,
+            position: "absolute",
+            top: 10,
+            left: 10,
+            zIndex: 2,
+          }}
+        >
+          <Pressable
+            style={[globalSt.menuButton, { flex: 1, justifyContent: "center" }]}
+            onPress={() => {
+              router.replace("/");
+            }}
+          >
+            <Text style={globalSt.buttonTitle}>Inicio</Text>
+          </Pressable>
+        </View>
         <View style={globalSt.container}>
           <View
             style={{
@@ -338,6 +376,7 @@ export default function Caja() {
                   borderStyle: "solid",
                 }}
                 onChangeText={setAuditor}
+                readOnly={soloLectura == "true" ? true : false}
               ></TextInput>
             </View>
           </View>
@@ -356,6 +395,7 @@ export default function Caja() {
                 valueField="nombre"
                 value={lineaTrs}
                 onChange={(item) => setLineaTrs(item.nombre)}
+                disable={soloLectura == "true" ? true : false}
               />
             </View>
 
@@ -368,6 +408,7 @@ export default function Caja() {
                 value={numCaja}
                 onChangeText={setNumCaja}
                 style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
+                readOnly={soloLectura == "true" ? true : false}
               />
             </View>
 
@@ -380,6 +421,7 @@ export default function Caja() {
                 value={numEcon}
                 onChangeText={setNumEcon}
                 style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
+                readOnly={soloLectura == "true" ? true : false}
               />
             </View>
 
@@ -391,6 +433,7 @@ export default function Caja() {
                   setTipoC(item);
                 }}
                 style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
+                disabled={soloLectura == "true" ? true : false}
               />
             </View>
 
@@ -404,6 +447,7 @@ export default function Caja() {
                   borderColor: "black",
                   backgroundColor: `${ejes ? "#88ff8c" : "#ff8888"}`,
                 }}
+                disabled={soloLectura == "true" ? true : false}
               >
                 <Text
                   style={{
@@ -476,6 +520,7 @@ export default function Caja() {
                     }
                   }}
                   style={globalSt.celdaEnt}
+                  disabled={soloLectura == "true" ? true : false}
                 />
                 <SelectorEstado
                   valor={formData[seccion.key][index].salida}
@@ -485,6 +530,7 @@ export default function Caja() {
                     }
                   }}
                   style={globalSt.celdaSal}
+                  disabled={soloLectura == "true" ? true : false}
                 />
               </View>
             ))}
@@ -511,7 +557,7 @@ export default function Caja() {
                 minHeight: 90,
                 padding: 4,
               }}
-              editable={!entSal ? true : false}
+              editable={!entSal && soloLectura != "true" ? true : false}
             />
           </View>
 
@@ -534,7 +580,7 @@ export default function Caja() {
                 minHeight: 90,
                 padding: 4,
               }}
-              editable={entSal ? true : false}
+              editable={entSal && soloLectura == "false" ? true : false}
             />
           </View>
         </View>
@@ -547,7 +593,14 @@ export default function Caja() {
             alignSelf: "center",
           }}
         >
-          <Button title="Guardar Inspección" onPress={handleGuardar} />
+          <Button
+            title="Guardar Inspección"
+            onPress={() => {
+              if (soloLectura == "false") {
+                handleGuardar;
+              }
+            }}
+          />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

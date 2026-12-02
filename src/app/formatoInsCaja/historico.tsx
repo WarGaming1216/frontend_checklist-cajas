@@ -1,5 +1,7 @@
 import { formatearFecha } from "@/components/formatearFecha";
+import globalSt from "@/styles/styles";
 import { Ionicons } from "@expo/vector-icons";
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -23,14 +25,60 @@ interface InspeccionResumen {
   ejes: boolean;
   auditor_yarda: string;
   creado_en: string;
+  editado_en: string | null;
   danos: boolean;
 }
 
 export default function Historico() {
   const router = useRouter();
   const [inspecciones, setInspecciones] = useState<InspeccionResumen[]>([]);
+  const [inspeccionesE, setInspeccionesE] = useState<InspeccionResumen[]>([]);
+  const [inspeccionesS, setInspeccionesS] = useState<InspeccionResumen[]>([]);
   const [refrescando, setRefrescando] = useState(false);
   const [busqueda, setBusqueda] = useState("");
+  const [paginado, setPaginado] = useState(true);
+
+  const [fechaTurno, setFechaTurno] = useState<Date | null>(null);
+
+  const abrirSelectorFechaYHora = () => {
+    const base = fechaTurno ?? new Date();
+
+    // Paso 1: Selector de FECHA
+    DateTimePickerAndroid.open({
+      value: base,
+      mode: "date",
+      is24Hour: true,
+      onValueChange: (_event, selectedDate) => {
+        if (!selectedDate) return;
+
+        const fechaElegida = new Date(selectedDate);
+
+        // Paso 2: Selector de HORA sobre la fecha ya elegida
+        DateTimePickerAndroid.open({
+          value: fechaElegida,
+          mode: "time",
+          is24Hour: true,
+          onValueChange: (_timeEvent, selectedTime) => {
+            if (!selectedTime) return;
+
+            const fechaHoraFinal = new Date(fechaElegida);
+            fechaHoraFinal.setHours(selectedTime.getHours());
+            fechaHoraFinal.setMinutes(selectedTime.getMinutes());
+            fechaHoraFinal.setSeconds(0);
+            fechaHoraFinal.setMilliseconds(0);
+
+            setFechaTurno(fechaHoraFinal);
+          },
+          onDismiss: () => {
+            // Si cancela la hora, no actualizamos fechaTurno
+          },
+        });
+      },
+      onDismiss: () => {
+        // Si cancela la fecha, no abrimos el selector de hora ni modificamos fechaTurno
+      },
+    });
+  };
 
   const cargarChecklists = useCallback(async (textoBusqueda: string = "") => {
     try {
@@ -52,8 +100,15 @@ export default function Historico() {
         throw new Error(`Error HTTP: ${response.status}`);
       }
 
-      const data = await response.json();
+      const data: InspeccionResumen[] = await response.json();
+
+      const soloEntrada = data.filter((item) => !item.editado_en);
+
+      const conSalida = data.filter((item) => Boolean(item.editado_en));
+
       setInspecciones(data);
+      setInspeccionesE(soloEntrada);
+      setInspeccionesS(conSalida);
     } catch (error) {
       console.error("Error al cargar checklists:", error);
     } finally {
@@ -72,9 +127,12 @@ export default function Historico() {
   const renderItem = ({ item }: { item: InspeccionResumen }) => (
     <Pressable
       onPress={() =>
-        router.push({
+        router.replace({
           pathname: "/formatoInsCaja/caja",
-          params: { id: item.id },
+          params: {
+            id: item.id,
+            soloLectura: item.editado_en ? "true" : "false",
+          },
         })
       }
       android_ripple={{ color: "#e2e8f0" }}
@@ -105,11 +163,23 @@ export default function Historico() {
             </Text>
           </View>
 
-          <View style={styles.infoItem}>
-            <Ionicons name="calendar-outline" size={16} color="#475569" />
-            <Text style={styles.infoTextDate}>
-              {formatearFecha(item.creado_en)}
-            </Text>
+          <View style={styles.datesColumn}>
+            <View style={styles.infoItem}>
+              <Ionicons name="calendar-outline" size={16} color="#475569" />
+              <Text style={styles.infoTextDate}>
+                Entrada: {formatearFecha(item.creado_en)}
+              </Text>
+            </View>
+
+            <View style={styles.infoItem}>
+              <Ionicons name="time-outline" size={16} color="#475569" />
+              <Text style={styles.infoTextDate}>
+                Salida:{" "}
+                {item.editado_en
+                  ? formatearFecha(item.editado_en)
+                  : "Sin salida"}
+              </Text>
+            </View>
           </View>
         </View>
       </View>
@@ -124,6 +194,20 @@ export default function Historico() {
     <View style={styles.screen}>
       {/* Tarjeta de búsqueda con el mismo lenguaje visual que las tarjetas */}
       <View style={styles.searchWrapper}>
+        <View
+          style={{
+            width: "10%",
+          }}
+        >
+          <Pressable
+            style={[globalSt.menuButton, { flex: 1, justifyContent: "center" }]}
+            onPress={() => {
+              router.replace("/");
+            }}
+          >
+            <Text style={globalSt.buttonTitle}>Inicio</Text>
+          </Pressable>
+        </View>
         <View style={styles.searchCard}>
           <View style={styles.searchAccentBar} />
 
@@ -140,13 +224,46 @@ export default function Historico() {
                 keyboardType="numeric"
                 style={styles.searchInput}
               />
+
               {busqueda.length > 0 && (
-                <Pressable
-                  onPress={() => setBusqueda("")}
-                  hitSlop={8}
-                  style={styles.clearButton}
+                <Pressable onPress={() => setBusqueda("")} hitSlop={8}>
+                  <Ionicons name="close-circle" size={20} color="#64748b" />
+                </Pressable>
+              )}
+
+              <Pressable
+                onPress={abrirSelectorFechaYHora}
+                style={[
+                  styles.dateFilterButton,
+                  fechaTurno && styles.dateFilterButtonActive,
+                ]}
+              >
+                <Ionicons
+                  name="calendar-outline"
+                  size={18}
+                  color={fechaTurno ? "#ffffff" : "#1d4ed8"}
+                />
+                <Text
+                  style={[
+                    styles.dateFilterText,
+                    fechaTurno && styles.dateFilterTextActive,
+                  ]}
+                  numberOfLines={1}
                 >
-                  <Ionicons name="close-circle" size={22} color="#64748b" />
+                  {fechaTurno
+                    ? fechaTurno.toLocaleString("es-MX", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "Turno"}
+                </Text>
+              </Pressable>
+
+              {fechaTurno && (
+                <Pressable onPress={() => setFechaTurno(null)} hitSlop={8}>
+                  <Ionicons name="close-circle" size={20} color="#dc2626" />
                 </Pressable>
               )}
             </View>
@@ -154,25 +271,92 @@ export default function Historico() {
         </View>
       </View>
 
-      <FlatList
-        data={inspecciones}
-        keyExtractor={(item) => item.id.toString()}
-        renderItem={renderItem}
-        contentContainerStyle={styles.listContainer}
-        refreshControl={
-          <RefreshControl
-            refreshing={refrescando}
-            onRefresh={() => cargarChecklists(busqueda)}
-          />
-        }
-        ListEmptyComponent={
-          <Text style={styles.emptyText}>
-            {busqueda.trim()
-              ? `No se encontraron cajas con "${busqueda}".`
-              : "No hay inspecciones registradas."}
-          </Text>
-        }
-      />
+      {/* Selector de Entradas (Página 1) y Salidas (Página 2) */}
+      <View style={styles.tabsWrapper}>
+        <View style={styles.tabsContainer}>
+          <Pressable
+            onPress={() => setPaginado(true)}
+            android_ripple={{ color: "#dbeafe" }}
+            style={({ pressed }) => [
+              styles.tabButton,
+              paginado && styles.tabButtonActive,
+              pressed && styles.tabButtonPressed,
+            ]}
+          >
+            <Ionicons
+              name="log-in-outline"
+              size={20}
+              color={paginado ? "#ffffff" : "#1d4ed8"}
+            />
+            <Text style={[styles.tabText, paginado && styles.tabTextActive]}>
+              Entradas
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setPaginado(false)}
+            android_ripple={{ color: "#dbeafe" }}
+            style={({ pressed }) => [
+              styles.tabButton,
+              !paginado && styles.tabButtonActive,
+              pressed && styles.tabButtonPressed,
+            ]}
+          >
+            <Ionicons
+              name="log-out-outline"
+              size={20}
+              color={!paginado ? "#ffffff" : "#1d4ed8"}
+            />
+            <Text style={[styles.tabText, !paginado && styles.tabTextActive]}>
+              Salidas
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {paginado ? (
+        <FlatList
+          data={inspeccionesE}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={renderItem}
+          contentContainerStyle={styles.listContainer}
+          refreshControl={
+            <RefreshControl
+              refreshing={refrescando}
+              onRefresh={() => cargarChecklists(busqueda)}
+            />
+          }
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>
+              {busqueda.trim()
+                ? `No se encontró la caja ${busqueda}.`
+                : "No hay entradas registradas."}
+            </Text>
+          }
+        />
+      ) : (
+        <FlatList
+          data={inspeccionesS}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={renderItem}
+          contentContainerStyle={styles.listContainer}
+          refreshControl={
+            <RefreshControl
+              refreshing={refrescando}
+              onRefresh={() => cargarChecklists(busqueda)}
+            />
+          }
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>
+              {busqueda.trim()
+                ? `No se encontraron cajas con "${busqueda}".`
+                : "No hay salidas registradas."}
+            </Text>
+          }
+        />
+      )}
+
+      <View style={{ marginBottom: 70 }} />
     </View>
   );
 }
@@ -183,11 +367,14 @@ const styles = StyleSheet.create({
     backgroundColor: "#f1f5f9",
   },
   searchWrapper: {
+    flexDirection: "row",
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 4,
+    gap: 15,
   },
   searchCard: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#ffffff",
@@ -239,6 +426,50 @@ const styles = StyleSheet.create({
   clearButton: {
     justifyContent: "center",
     alignItems: "center",
+  },
+  tabsWrapper: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  tabsContainer: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  tabButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: 50,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: "#ffffff",
+    borderWidth: 1.5,
+    borderColor: "#cbd5e1",
+    elevation: 2,
+    shadowColor: "#0f172a",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+  },
+  tabButtonActive: {
+    backgroundColor: "#2563eb",
+    borderColor: "#1d4ed8",
+    elevation: 4,
+  },
+  tabButtonPressed: {
+    transform: [{ scale: 0.99 }],
+  },
+  tabText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#1e293b",
+  },
+  tabTextActive: {
+    color: "#ffffff",
   },
   listContainer: {
     padding: 16,
@@ -335,6 +566,10 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     gap: 12,
   },
+  datesColumn: {
+    alignItems: "flex-end",
+    gap: 4,
+  },
   infoItem: {
     flexDirection: "row",
     alignItems: "center",
@@ -347,7 +582,7 @@ const styles = StyleSheet.create({
     color: "#1e293b",
   },
   infoTextDate: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "500",
     color: "#475569",
   },
@@ -361,5 +596,51 @@ const styles = StyleSheet.create({
     color: "#64748b",
     marginTop: 40,
     fontSize: 16,
+  },
+  placeholderPage: {
+    flex: 1,
+    margin: 16,
+    padding: 24,
+    backgroundColor: "#ffffff",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#cbd5e1",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    elevation: 2,
+  },
+  placeholderTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#0f172a",
+  },
+  placeholderSubtitle: {
+    fontSize: 14,
+    color: "#64748b",
+    textAlign: "center",
+  },
+  dateFilterButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: "#eff6ff",
+    borderWidth: 1,
+    borderColor: "#bfdbfe",
+  },
+  dateFilterButtonActive: {
+    backgroundColor: "#2563eb",
+    borderColor: "#1d4ed8",
+  },
+  dateFilterText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#1d4ed8",
+  },
+  dateFilterTextActive: {
+    color: "#ffffff",
   },
 });

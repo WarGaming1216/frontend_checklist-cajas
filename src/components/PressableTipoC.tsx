@@ -6,10 +6,12 @@ export function SelectorTipoC({
   valor,
   onChange,
   style,
+  disabled,
 }: {
   valor: string;
   onChange: (nuevoValor: string) => void;
   style?: any;
+  disabled?: boolean;
 }) {
   const ciclarTipoC = () => {
     const idxActual = TIPOS.indexOf(valor as any);
@@ -27,6 +29,7 @@ export function SelectorTipoC({
           alignItems: "center",
         },
       ]}
+      disabled={disabled}
     >
       <Text style={{ fontWeight: "bold", fontSize: 16 }}>{valor}</Text>
     </Pressable>

@@ -61,7 +61,7 @@ export default function Index() {
           {MENU_ITEMS.map((item) => (
             <Pressable
               key={item.id}
-              onPress={() => router.push(item.ruta)}
+              onPress={() => router.replace(item.ruta)}
               android_ripple={{ color: "#dbeafe" }}
               style={({ pressed }) => [
                 styles.menuButton,

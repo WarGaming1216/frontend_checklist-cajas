@@ -196,7 +196,7 @@ export default function Historico() {
       <View style={styles.searchWrapper}>
         <View
           style={{
-            width: "10%",
+            width: "auto",
           }}
         >
           <Pressable
@@ -356,7 +356,7 @@ export default function Historico() {
         />
       )}
 
-      <View style={{ marginBottom: 70 }} />
+      <View style={{ marginBottom: 10 }} />
     </View>
   );
 }

@@ -2,9 +2,10 @@ import { StyleSheet } from "react-native";
 
 const globalSt = StyleSheet.create({
   container: {
+    flex: 1,
     display: "flex",
     flexDirection: "column",
-    marginTop: 20,
+    marginTop: 60,
     marginHorizontal: 40,
     padding: 20,
   },
@@ -21,6 +22,14 @@ const globalSt = StyleSheet.create({
     width: "15%",
     alignItems: "center",
   },
+  botonInicio: {
+    width: "auto",
+    maxHeight: 40,
+    position: "absolute",
+    top: 10,
+    left: 60,
+    zIndex: 2,
+  },
   inputs: {
     paddingVertical: 2,
     paddingHorizontal: 4,
@@ -36,7 +45,7 @@ const globalSt = StyleSheet.create({
   },
   celdaEst: {
     padding: 5,
-    width: "35%",
+    width: "75%",
     borderBottomColor: "black",
     borderBottomWidth: 2,
     borderLeftColor: "black",
@@ -142,6 +151,8 @@ const globalSt = StyleSheet.create({
     fontWeight: "600",
   },
   menuButton: {
+    flex: 1,
+    justifyContent: "center",
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#ffffff",

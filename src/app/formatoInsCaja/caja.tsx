@@ -4,17 +4,24 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { ComponentRef, useEffect, useRef, useState } from "react";
 import {
   Button,
-  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { Dropdown } from "react-native-element-dropdown";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import globalSt from "../../styles/styles";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://192.168.88.206:8000";
@@ -31,8 +38,8 @@ const SECCIONES = [
   {
     key: "frontal",
     titulo: "ESTRUCTURA FRONTAL",
-    imagen: require("../../images/Frente.jpg"),
-    imgStyle: { width: 300, height: 300, right: 15, top: 15 },
+    // imagen: require("../../images/Frente.jpg"),
+    // imgStyle: { width: 300, height: 300, right: 15, top: 15 },
     items: [
       "1.- Gomitas",
       "2.- Manitas (azul y roja)",
@@ -49,8 +56,8 @@ const SECCIONES = [
   {
     key: "lateral_izq",
     titulo: "ESTRUCTURA LATERAL IZQUIERDA",
-    imagen: require("../../images/Izquierdo.png"),
-    imgStyle: { width: 350, height: 120, right: 0, top: 75 },
+    // imagen: require("../../images/Izquierdo.png"),
+    // imgStyle: { width: 350, height: 120, right: 0, top: 75 },
     items: [
       "1.- Paneles",
       "2.- Postes",
@@ -65,8 +72,8 @@ const SECCIONES = [
   {
     key: "trasera",
     titulo: "ESTRUCTURA TRASERA",
-    imagen: null,
-    imgStyle: { width: 0, height: 0 },
+    // imagen: null,
+    // imgStyle: { width: 0, height: 0 },
     items: [
       "1.- Base porta, candado y maroma",
       "2.- Base de bisagras",
@@ -81,8 +88,8 @@ const SECCIONES = [
   {
     key: "lateral_der",
     titulo: "ESTRUCTURA LATERAL DERECHA",
-    imagen: require("../../images/Derecho.png"),
-    imgStyle: { width: 350, height: 120, right: 0, top: 75 },
+    // imagen: require("../../images/Derecho.png"),
+    // imgStyle: { width: 350, height: 120, right: 0, top: 75 },
     items: [
       "1.- Paneles",
       "2.- Postes",
@@ -97,8 +104,8 @@ const SECCIONES = [
   {
     key: "inferior_sus",
     titulo: "ESTRUCTURA INFERIOR Y SUSPENSIÓN",
-    imagen: require("../../images/Inferior.png"),
-    imgStyle: { width: 266, height: 171, right: 35, top: 10 },
+    // imagen: require("../../images/Inferior.png"),
+    // imgStyle: { width: 266, height: 171, right: 35, top: 10 },
     items: [
       "1.- Placa de enganche y perno rey",
       "2.- Manivela y punto de soldadura en tornillo",
@@ -110,8 +117,8 @@ const SECCIONES = [
   {
     key: "servicios",
     titulo: "SERVICIOS",
-    imagen: null,
-    imgStyle: { width: 0, height: 0 },
+    // imagen: null,
+    // imgStyle: { width: 0, height: 0 },
     items: ["1.- Revisión general en frenos (luces/cableado)"],
   },
 ] as const;
@@ -136,6 +143,31 @@ const crearEstadoInicial = (): EstadoFormulario => {
   return inicial;
 };
 
+function Spinner() {
+  const rotacion = useSharedValue(0);
+
+  useEffect(() => {
+    rotacion.value = withRepeat(
+      withTiming(360, {
+        duration: 800,
+        easing: Easing.linear,
+      }),
+      -1,
+      false,
+    );
+  }, [rotacion]);
+
+  const estiloAnimado = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotacion.value}deg` }],
+  }));
+
+  return (
+    <View style={styles.wrapper}>
+      <Animated.View style={[styles.spinner, estiloAnimado]} />
+    </View>
+  );
+}
+
 export default function Caja() {
   const { id, soloLectura } = useLocalSearchParams<{
     id?: string;
@@ -151,10 +183,11 @@ export default function Caja() {
   const [comentSalida, setComentSalida] = useState("");
   const [lineaTrs, setLineaTrs] = useState("Flota interna");
   const [ejes, setEjes] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [mLoading, setMLoading] = useState(false);
 
   const router = useRouter();
   const esModoSalida = Boolean(id);
-  const [entSal, setEntSal] = useState(esModoSalida);
 
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const inputEntradaRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -203,6 +236,11 @@ export default function Caja() {
         return;
       }
 
+      setLoading(true);
+      if (loading) {
+        setMLoading(true);
+      }
+
       const url = esModoSalida
         ? `${API_URL}/api/inspecciones/${id}`
         : `${API_URL}/api/inspecciones`;
@@ -242,6 +280,9 @@ export default function Caja() {
       });
 
       const result = await response.json();
+      setLoading(false);
+      setMLoading(false);
+
       if (!response.ok) {
         const detalleTexto = Array.isArray(result.detail)
           ? result.detail
@@ -364,18 +405,9 @@ export default function Caja() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 100 }}
       >
-        <View
-          style={{
-            width: "10%",
-            maxHeight: 40,
-            position: "absolute",
-            top: 10,
-            left: 10,
-            zIndex: 2,
-          }}
-        >
+        <View style={globalSt.botonInicio}>
           <Pressable
-            style={[globalSt.menuButton, { flex: 1, justifyContent: "center" }]}
+            style={globalSt.menuButton}
             onPress={() => {
               if (soloLectura != null) {
                 router.replace("/formatoInsCaja/historico");
@@ -566,7 +598,7 @@ export default function Caja() {
                 <Text>SALIDAS</Text>
               </View>
 
-              {seccion.imagen && (
+              {/* {seccion.imagen && (
                 <View
                   style={[
                     { position: "absolute", zIndex: 1 },
@@ -581,7 +613,7 @@ export default function Caja() {
                     source={seccion.imagen}
                   />
                 </View>
-              )}
+              )} */}
             </View>
 
             {seccion.items.map((item, index) => (
@@ -630,7 +662,7 @@ export default function Caja() {
               style={{
                 borderColor: "black",
                 borderWidth: 2,
-                width: 400,
+                width: "100%",
                 minHeight: 90,
                 padding: 4,
               }}
@@ -653,7 +685,7 @@ export default function Caja() {
               style={{
                 borderColor: "black",
                 borderWidth: 2,
-                width: 400,
+                width: "100%",
                 minHeight: 90,
                 padding: 4,
               }}
@@ -671,12 +703,50 @@ export default function Caja() {
               alignSelf: "center",
             }}
           >
-            <Button title="Guardar Inspección" onPress={handleGuardar} />
+            <Button
+              title="Guardar Inspección"
+              onPress={handleGuardar}
+              disabled={loading}
+            />
           </View>
         ) : (
           <View></View>
         )}
       </ScrollView>
+      {(mLoading || loading) && (
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: "rgba(0, 0, 0, 0.38)",
+            zIndex: 3,
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <Text style={{ fontSize: 48, color: "#fff", marginBottom: 16 }}>
+            Cargando...
+          </Text>
+          <Spinner />
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  wrapper: {
+    alignSelf: "center",
+  },
+  spinner: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    borderWidth: 4,
+    borderColor: "#ccc",
+    borderTopColor: "#2e5eff",
+  },
+});

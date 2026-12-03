@@ -1,11 +1,13 @@
 import { Pressable, Text } from "react-native";
 
-const ESTADOS = ["B", "M", "R", "D"] as const;
+const ESTADOS = ["B", "M", "R", "H", "N/A", "D"] as const;
 
 const COLORES: Record<string, string> = {
   B: "#d4edda", // Verde suave
   M: "#f8d7da", // Rojo suave
   R: "#fff3cd", // Amarillo suave
+  H: "#d4d7ed",
+  "N/A": "#ffff",
   D: "#fc6e7a", // Rojo
 };
 

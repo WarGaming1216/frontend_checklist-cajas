@@ -143,7 +143,9 @@ export default function Caja() {
   }>();
   const [auditor, setAuditor] = useState("");
   const [numCaja, setNumCaja] = useState("");
-  const [numEcon, setNumEcon] = useState("");
+  const [numTractoE, setNumTractoE] = useState("");
+  const [numTractoS, setNumTractoS] = useState("");
+  const [numPrecinto, setNumPrecinto] = useState("");
   const [tipoC, setTipoC] = useState("40");
   const [comentEntrada, setComentEntrada] = useState("");
   const [comentSalida, setComentSalida] = useState("");
@@ -181,11 +183,23 @@ export default function Caja() {
     try {
       if (auditor.trim() == "") {
         alert("No hay un auditor asignado al checklist");
+        hacerScrollAlInicio();
         return;
       }
 
-      if (numCaja.trim() == "" || numEcon.trim() == "") {
-        alert("Revisa los datos de caja y tracto");
+      if (
+        numCaja.trim() == "" ||
+        numTractoE.trim() == "" ||
+        numPrecinto.trim() == ""
+      ) {
+        alert("Revisa los datos de caja, tracto o precinto.");
+        hacerScrollAlInicio();
+        return;
+      }
+
+      if (esModoSalida && numTractoS.trim() == "") {
+        alert("Agrega el número de tracto de salida");
+        hacerScrollAlInicio();
         return;
       }
 
@@ -197,20 +211,25 @@ export default function Caja() {
 
       const bodyPayload = esModoSalida
         ? {
+            numero_economico_s: numTractoS,
             comentarios_salida: comentSalida,
+            firma_op_s: null,
+            firma_ay_s: null,
             danos: hayDanos,
             inspeccion: formData,
           }
         : {
             linea_transportista: lineaTrs,
             numero_caja: numCaja,
-            numero_economico: numEcon,
+            numero_economico: numTractoE,
+            numero_precinto: numPrecinto,
             tipo: tipoC,
             ejes: ejes,
+            danos: hayDanos,
             auditor_yarda: auditor,
             comentarios_entrada: comentEntrada,
-            comentarios_salida: comentSalida,
-            danos: hayDanos,
+            firma_op_e: null,
+            firma_ay_e: null,
             imagen_danos: [],
             imagen_conductor: null,
             inspeccion: formData,
@@ -223,8 +242,14 @@ export default function Caja() {
       });
 
       const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.detail || "Error en el servidor");
+      if (!response.ok) {
+        const detalleTexto = Array.isArray(result.detail)
+          ? result.detail
+              .map((err: any) => `${err.loc?.join(".")}: ${err.msg}`)
+              .join("\n")
+          : result.detail || "Error en el servidor";
+        throw new Error(detalleTexto);
+      }
 
       alert(
         `Inspección #${result.id} guardada (Daños: ${hayDanos ? "SÍ" : "NO"})`,
@@ -234,14 +259,17 @@ export default function Caja() {
         : [
             setAuditor(""),
             setNumCaja(""),
-            setNumEcon(""),
+            setNumTractoE(""),
+            setNumPrecinto(""),
             setLineaTrs("Flota interna"),
             setTipoC("40"),
             setEjes(true),
+            setComentEntrada(""),
+            setFormData(crearEstadoInicial),
           ];
-      hacerScrollAlInicio;
+      hacerScrollAlInicio();
     } catch (error: any) {
-      alert(`Error al conectar: ${error.message}`);
+      alert(`Error al conectar: ${error?.message ?? String(error)}`);
     }
   };
 
@@ -276,9 +304,11 @@ export default function Caja() {
         setAuditor(data.auditor_yarda);
         setLineaTrs(data.linea_transportista);
         setNumCaja(data.numero_caja);
-        setNumEcon(data.numero_economico);
+        setNumTractoE(data.numero_economico);
+        setNumTractoS(data.numero_economico_s ?? "");
         setTipoC(data.tipo);
         setEjes(data.ejes);
+        setNumPrecinto(data.numero_precinto);
         setComentEntrada(data.comentarios_entrada ?? "");
         setComentSalida(data.comentarios_salida ?? "");
 
@@ -286,7 +316,6 @@ export default function Caja() {
         if (data.inspeccion) {
           setFormData(data.inspeccion);
         }
-        setEntSal(true);
       } catch (error: any) {
         alert(`Error al cargar: ${error.message}`);
       }
@@ -303,10 +332,7 @@ export default function Caja() {
   };
 
   const hacerScrollAlInicio = () => {
-    // Pequeño delay para dar tiempo a que el teclado termine de desplegarse en Android
-    setTimeout(() => {
-      scrollViewRef.current?.scrollTop;
-    }, 150);
+    scrollViewRef.current?.scrollTo({ y: 0, animated: true });
   };
 
   // Función pura que evalúa los 80 campos + las fotos
@@ -351,112 +377,163 @@ export default function Caja() {
           <Pressable
             style={[globalSt.menuButton, { flex: 1, justifyContent: "center" }]}
             onPress={() => {
-              router.replace("/");
+              if (soloLectura != null) {
+                router.replace("/formatoInsCaja/historico");
+              } else {
+                router.replace("/");
+              }
             }}
           >
-            <Text style={globalSt.buttonTitle}>Inicio</Text>
+            <Text style={globalSt.buttonTitle}>
+              {soloLectura != null ? "Histórico" : "Inicio"}
+            </Text>
           </Pressable>
         </View>
         <View style={globalSt.container}>
           <View
             style={{
               flexDirection: "row",
-              justifyContent: "space-around",
-            }}
-          >
-            <View style={{ paddingVertical: 20, width: 250 }}>
-              <Text style={{ paddingVertical: 5 }}>Auditor de yarda:</Text>
-              <TextInput
-                maxLength={50}
-                value={auditor}
-                style={{
-                  padding: 3,
-                  borderColor: "black",
-                  borderWidth: 2,
-                  borderStyle: "solid",
-                }}
-                onChangeText={setAuditor}
-                readOnly={soloLectura == "true" ? true : false}
-              ></TextInput>
-            </View>
-          </View>
-          <View
-            style={{
-              flexDirection: "row",
               justifyContent: "space-evenly",
             }}
           >
-            <View style={{ paddingVertical: 20, width: 250 }}>
-              <Text style={{ paddingVertical: 5 }}>Línea transportista:</Text>
-              <Dropdown
-                style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
-                data={lineas}
-                labelField="nombre"
-                valueField="nombre"
-                value={lineaTrs}
-                onChange={(item) => setLineaTrs(item.nombre)}
-                disable={soloLectura == "true" ? true : false}
-              />
-            </View>
+            <View style={{ flexDirection: "column" }}>
+              <View style={{ paddingVertical: 20, width: 250 }}>
+                <Text style={{ paddingVertical: 5 }}>Línea transportista:</Text>
+                <Dropdown
+                  style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
+                  data={lineas}
+                  labelField="nombre"
+                  valueField="nombre"
+                  value={lineaTrs}
+                  onChange={(item) => setLineaTrs(item.nombre)}
+                  disable={soloLectura == "true" ? true : false || esModoSalida}
+                />
+              </View>
 
-            <View style={{ paddingVertical: 20, width: 100 }}>
-              <Text style={{ paddingVertical: 5 }}>No. de caja:</Text>
-              <TextInput
-                maxLength={6}
-                inputMode="numeric"
-                keyboardType="numeric"
-                value={numCaja}
-                onChangeText={setNumCaja}
-                style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
-                readOnly={soloLectura == "true" ? true : false}
-              />
-            </View>
-
-            <View style={{ paddingVertical: 20, width: 100 }}>
-              <Text style={{ paddingVertical: 5 }}>No. económico:</Text>
-              <TextInput
-                maxLength={6}
-                inputMode="numeric"
-                keyboardType="numeric"
-                value={numEcon}
-                onChangeText={setNumEcon}
-                style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
-                readOnly={soloLectura == "true" ? true : false}
-              />
-            </View>
-
-            <View style={{ paddingVertical: 20, width: 90 }}>
-              <Text style={{ paddingVertical: 5 }}>Tipo de caja:</Text>
-              <SelectorTipoC
-                valor={tipoC}
-                onChange={(item) => {
-                  setTipoC(item);
-                }}
-                style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
-                disabled={soloLectura == "true" ? true : false}
-              />
-            </View>
-
-            <View style={{ paddingVertical: 20, width: 120 }}>
-              <Text style={{ paddingVertical: 5 }}>Recorrido de ejes:</Text>
-              <Pressable
-                onPress={recorrido}
-                style={{
-                  padding: 5,
-                  borderWidth: 2,
-                  borderColor: "black",
-                  backgroundColor: `${ejes ? "#88ff8c" : "#ff8888"}`,
-                }}
-                disabled={soloLectura == "true" ? true : false}
-              >
-                <Text
+              <View style={{ paddingVertical: 20, width: 250 }}>
+                <Text style={{ paddingVertical: 5 }}>Auditor de yarda:</Text>
+                <TextInput
+                  maxLength={50}
+                  value={auditor}
                   style={{
-                    textAlign: "center",
+                    padding: 3,
+                    borderColor: "black",
+                    borderWidth: 2,
+                    borderStyle: "solid",
+                    minHeight: 35,
                   }}
-                >
-                  {ejes ? "SI" : "NO"}
-                </Text>
-              </Pressable>
+                  onChangeText={setAuditor}
+                  readOnly={
+                    soloLectura == "true" ? true : false || esModoSalida
+                  }
+                ></TextInput>
+              </View>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 40 }}>
+              <View style={{ flexDirection: "column" }}>
+                <View style={{ paddingVertical: 20, width: 100 }}>
+                  <Text style={{ paddingVertical: 5 }}>No. de caja:</Text>
+                  <TextInput
+                    maxLength={6}
+                    inputMode="numeric"
+                    keyboardType="numeric"
+                    value={numCaja}
+                    onChangeText={setNumCaja}
+                    style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
+                    readOnly={
+                      soloLectura == "true" ? true : false || esModoSalida
+                    }
+                  />
+                </View>
+
+                <View style={{ paddingVertical: 20, width: 100 }}>
+                  <Text style={{ paddingVertical: 5 }}>Tipo de caja:</Text>
+                  <SelectorTipoC
+                    valor={tipoC}
+                    onChange={(item) => {
+                      setTipoC(item);
+                    }}
+                    style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
+                    disabled={
+                      soloLectura == "true" ? true : false || esModoSalida
+                    }
+                  />
+                </View>
+              </View>
+
+              <View style={{ flexDirection: "column" }}>
+                <View style={{ paddingVertical: 20, width: 120 }}>
+                  <Text style={{ paddingVertical: 5 }}>Tracto de entrada:</Text>
+                  <TextInput
+                    maxLength={6}
+                    inputMode="numeric"
+                    keyboardType="numeric"
+                    value={numTractoE}
+                    onChangeText={setNumTractoE}
+                    style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
+                    readOnly={
+                      soloLectura == "true" ? true : false || esModoSalida
+                    }
+                  />
+                </View>
+
+                <View style={{ paddingVertical: 20, width: 120 }}>
+                  <Text style={{ paddingVertical: 5 }}>Tracto de salida:</Text>
+                  <TextInput
+                    maxLength={6}
+                    inputMode="numeric"
+                    keyboardType="numeric"
+                    value={numTractoS}
+                    onChangeText={setNumTractoS}
+                    style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
+                    editable={
+                      esModoSalida && soloLectura == "false" ? true : false
+                    }
+                  />
+                </View>
+              </View>
+
+              <View style={{ flexDirection: "column" }}>
+                <View style={{ paddingVertical: 20, width: 120 }}>
+                  <Text style={{ paddingVertical: 5 }}>Recorrido de ejes:</Text>
+                  <Pressable
+                    onPress={recorrido}
+                    style={{
+                      padding: 5,
+                      borderWidth: 2,
+                      borderColor: "black",
+                      backgroundColor: `${ejes ? "#88ff8c" : "#ff8888"}`,
+                    }}
+                    disabled={
+                      soloLectura == "true" ? true : false || esModoSalida
+                    }
+                  >
+                    <Text
+                      style={{
+                        textAlign: "center",
+                      }}
+                    >
+                      {ejes ? "SI" : "NO"}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <View style={{ paddingVertical: 20, width: 120 }}>
+                  <Text style={{ paddingVertical: 5 }}>No. de precinto:</Text>
+                  <TextInput
+                    maxLength={6}
+                    inputMode="numeric"
+                    keyboardType="numeric"
+                    value={numPrecinto}
+                    onChangeText={setNumPrecinto}
+                    style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
+                    readOnly={
+                      soloLectura == "true" ? true : false || esModoSalida
+                    }
+                  />
+                </View>
+              </View>
             </View>
           </View>
         </View>
@@ -515,7 +592,7 @@ export default function Caja() {
                 <SelectorEstado
                   valor={formData[seccion.key][index].entrada}
                   onChange={(nuevo) => {
-                    if (!entSal) {
+                    if (!esModoSalida) {
                       actualizarCelda(seccion.key, index, "entrada", nuevo);
                     }
                   }}
@@ -525,7 +602,7 @@ export default function Caja() {
                 <SelectorEstado
                   valor={formData[seccion.key][index].salida}
                   onChange={(nuevo) => {
-                    if (entSal) {
+                    if (esModoSalida) {
                       actualizarCelda(seccion.key, index, "salida", nuevo);
                     }
                   }}
@@ -557,7 +634,7 @@ export default function Caja() {
                 minHeight: 90,
                 padding: 4,
               }}
-              editable={!entSal && soloLectura != "true" ? true : false}
+              editable={!esModoSalida && soloLectura != "true" ? true : false}
             />
           </View>
 
@@ -580,28 +657,25 @@ export default function Caja() {
                 minHeight: 90,
                 padding: 4,
               }}
-              editable={entSal && soloLectura == "false" ? true : false}
+              editable={esModoSalida && soloLectura == "false" ? true : false}
             />
           </View>
         </View>
 
-        <View
-          style={{
-            width: "50%",
-            paddingHorizontal: 20,
-            paddingVertical: 70,
-            alignSelf: "center",
-          }}
-        >
-          <Button
-            title="Guardar Inspección"
-            onPress={() => {
-              if (soloLectura == "false") {
-                handleGuardar;
-              }
+        {soloLectura != "true" ? (
+          <View
+            style={{
+              width: "50%",
+              paddingHorizontal: 20,
+              paddingVertical: 70,
+              alignSelf: "center",
             }}
-          />
-        </View>
+          >
+            <Button title="Guardar Inspección" onPress={handleGuardar} />
+          </View>
+        ) : (
+          <View></View>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );

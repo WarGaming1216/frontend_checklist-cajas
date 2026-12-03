@@ -1,14 +1,16 @@
 import { Pressable, Text } from "react-native";
 
-const ESTADOS = ["B", "M", "R", "H", "N/A", "D"] as const;
+const ESTADOS = ["B", "N/A", "R", "D", "M", "H", "P", "C"] as const;
 
 const COLORES: Record<string, string> = {
-  B: "#d4edda", // Verde suave
-  M: "#f8d7da", // Rojo suave
-  R: "#fff3cd", // Amarillo suave
-  H: "#d4d7ed",
-  "N/A": "#ffff",
-  D: "#fc6e7a", // Rojo
+  B: "#c8f2d4", // Verde menta
+  "N/A": "#dce1e7", // Gris azulado
+  R: "#ffe699", // Amarillo cálido
+  D: "#ff9e9e", // Rojo coral claro
+  M: "#f0a6ff", // Magenta / lila rosado
+  H: "#bdd7ff", // Azul cielo
+  P: "#bfeff2", // Turquesa / cian suave
+  C: "#d4c4fb", // Lavanda
 };
 
 export function SelectorEstado({

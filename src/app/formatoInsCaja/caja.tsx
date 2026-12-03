@@ -554,7 +554,7 @@ export default function Caja() {
                 <View style={{ paddingVertical: 20, width: 120 }}>
                   <Text style={{ paddingVertical: 5 }}>No. de precinto:</Text>
                   <TextInput
-                    maxLength={6}
+                    maxLength={20}
                     inputMode="numeric"
                     keyboardType="numeric"
                     value={numPrecinto}

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Href, router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import globalSt from "../styles/styles";
 
 interface MenuItem {
   id: string;
@@ -48,31 +49,31 @@ const MENU_ITEMS: MenuItem[] = [
 export default function Index() {
   return (
     <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.scrollContent}
+      style={globalSt.screen}
+      contentContainerStyle={globalSt.scrollContent}
     >
-      <View style={styles.menuContainer}>
-        <Text style={styles.headerTitle}>Panel de Operaciones</Text>
-        <Text style={styles.headerSubtitle}>
+      <View style={globalSt.menuContainer}>
+        <Text style={globalSt.headerTitle}>Panel de Operaciones</Text>
+        <Text style={globalSt.headerSubtitle}>
           Selecciona una opción para continuar
         </Text>
 
-        <View style={styles.buttonsList}>
+        <View style={globalSt.buttonsList}>
           {MENU_ITEMS.map((item) => (
             <Pressable
               key={item.id}
               onPress={() => router.replace(item.ruta)}
               android_ripple={{ color: "#dbeafe" }}
               style={({ pressed }) => [
-                styles.menuButton,
-                item.destacado && styles.menuButtonDestacado,
-                pressed && styles.menuButtonPressed,
+                globalSt.menuButton,
+                item.destacado && globalSt.menuButtonDestacado,
+                pressed && globalSt.menuButtonPressed,
               ]}
             >
               <View
                 style={[
-                  styles.iconBox,
-                  item.destacado && styles.iconBoxDestacado,
+                  globalSt.iconBox,
+                  item.destacado && globalSt.iconBoxDestacado,
                 ]}
               >
                 <Ionicons
@@ -82,17 +83,17 @@ export default function Index() {
                 />
               </View>
 
-              <View style={styles.textGroup}>
+              <View style={globalSt.textGroup}>
                 <Text
                   style={[
-                    styles.buttonTitle,
-                    item.destacado && styles.buttonTitleDestacado,
+                    globalSt.buttonTitle,
+                    item.destacado && globalSt.buttonTitleDestacado,
                   ]}
                 >
                   {item.titulo}
                 </Text>
                 {item.subtitulo ? (
-                  <Text style={styles.buttonSubtitle}>{item.subtitulo}</Text>
+                  <Text style={globalSt.buttonSubtitle}>{item.subtitulo}</Text>
                 ) : null}
               </View>
 
@@ -108,94 +109,3 @@ export default function Index() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#f1f5f9",
-  },
-  // flexGrow: 1 + justifyContent: "center" centra el bloque cuando cabe en pantalla,
-  // pero permite hacer scroll si en el futuro agregas muchos botones.
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: "center",
-    paddingVertical: 32,
-    paddingHorizontal: 20,
-  },
-  menuContainer: {
-    width: "100%",
-    maxWidth: 600, // Evita que los botones se estiren demasiado en tabletas apaisadas
-    alignSelf: "center",
-    alignItems: "center",
-  },
-  headerTitle: {
-    fontSize: 26,
-    fontWeight: "800",
-    color: "#0f172a",
-    textAlign: "center",
-  },
-  headerSubtitle: {
-    fontSize: 15,
-    color: "#475569",
-    marginTop: 4,
-    marginBottom: 24,
-    textAlign: "center",
-  },
-  buttonsList: {
-    width: "100%",
-    gap: 16, // Separación uniforme automática para cualquier cantidad de botones
-  },
-  menuButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#ffffff",
-    minHeight: 82,
-    paddingVertical: 16,
-    paddingHorizontal: 18,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: "#cbd5e1",
-    gap: 16,
-    elevation: 3,
-    shadowColor: "#0f172a",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-  },
-  menuButtonDestacado: {
-    borderColor: "#2563eb",
-    backgroundColor: "#eff6ff",
-  },
-  menuButtonPressed: {
-    transform: [{ scale: 0.99 }],
-    borderColor: "#1d4ed8",
-    backgroundColor: "#f8fafc",
-  },
-  iconBox: {
-    width: 50,
-    height: 50,
-    borderRadius: 12,
-    backgroundColor: "#dbeafe",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  iconBoxDestacado: {
-    backgroundColor: "#2563eb",
-  },
-  textGroup: {
-    flex: 1,
-    gap: 3,
-  },
-  buttonTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#0f172a",
-  },
-  buttonTitleDestacado: {
-    color: "#1e3a8a",
-  },
-  buttonSubtitle: {
-    fontSize: 14,
-    color: "#475569",
-  },
-});

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Checklists Zinergia",
     "slug": "checklists-zinergia",
-    "version": "1.0.0",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "checklistformatoinspeccioncajas",
@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.zinergia.checklists"
+      "package": "com.zinergia.checklists",
+      "versionCode": 2
     },
     "web": {
       "output": "server",
@@ -34,7 +35,8 @@
           "imageWidth": 76
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

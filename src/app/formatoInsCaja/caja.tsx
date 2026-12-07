@@ -1,15 +1,19 @@
 import { SelectorEstado } from "@/components/PressableEntSal";
 import { SelectorTipoC } from "@/components/PressableTipoC";
+import SwitchExcepcion from "@/components/Switch";
+import { File, Paths } from "expo-file-system";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import * as Sharing from "expo-sharing";
+import { FileText } from "lucide-react-native";
 import { ComponentRef, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Button,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -23,6 +27,18 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import globalSt from "../../styles/styles";
+
+const missingComp = (contenido: string) => {
+  Alert.alert("Revisa datos faltantes", contenido, [{ text: "Ok" }]);
+};
+
+const successful = (contenido: string) => {
+  Alert.alert("Operación exitosa", contenido, [{ text: "Ok" }]);
+};
+
+const errorMessage = (contenido: string) => {
+  Alert.alert("Ocurrió un error", contenido, [{ text: "Ok" }]);
+};
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://192.168.88.206:8000";
 
@@ -130,6 +146,14 @@ interface CeldaForm {
   salida: string;
 }
 
+interface EntradaPendiente {
+  id: number;
+  numero_caja: string;
+  creado_en: string;
+  auditor_yarda?: string;
+  numero_economico?: string;
+}
+
 type EstadoFormulario = Record<SeccionKey, CeldaForm[]>;
 
 const crearEstadoInicial = (): EstadoFormulario => {
@@ -162,16 +186,16 @@ function Spinner() {
   }));
 
   return (
-    <View style={styles.wrapper}>
-      <Animated.View style={[styles.spinner, estiloAnimado]} />
+    <View style={globalSt.wrapper}>
+      <Animated.View style={[globalSt.spinner, estiloAnimado]} />
     </View>
   );
 }
 
 export default function Caja() {
-  const { id, soloLectura } = useLocalSearchParams<{
+  const { id, estado } = useLocalSearchParams<{
     id?: string;
-    soloLectura?: string;
+    estado?: string;
   }>();
   const [auditor, setAuditor] = useState("");
   const [numCaja, setNumCaja] = useState("");
@@ -183,11 +207,15 @@ export default function Caja() {
   const [comentSalida, setComentSalida] = useState("");
   const [lineaTrs, setLineaTrs] = useState("Flota interna");
   const [ejes, setEjes] = useState(true);
+  const [salida, setSalida] = useState("");
+  const [hayExcepcion, setHayExcepcion] = useState(false);
+  const [excepcion, setExcepcion] = useState(false);
   const [loading, setLoading] = useState(false);
   const [mLoading, setMLoading] = useState(false);
+  const [pendientesCaja, setPendientesCaja] = useState<EntradaPendiente[]>([]);
 
   const router = useRouter();
-  const esModoSalida = Boolean(id);
+  const esModoSalida = Boolean(estado == "salida");
 
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const inputEntradaRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -215,7 +243,7 @@ export default function Caja() {
     const hayDanos = evaluarDanos(formData, fotosDanos);
     try {
       if (auditor.trim() == "") {
-        alert("No hay un auditor asignado al checklist");
+        missingComp("No hay un auditor asignado al checklist.");
         hacerScrollAlInicio();
         return;
       }
@@ -225,13 +253,19 @@ export default function Caja() {
         numTractoE.trim() == "" ||
         numPrecinto.trim() == ""
       ) {
-        alert("Revisa los datos de caja, tracto o precinto.");
+        missingComp("Revisa los datos de caja, tracto o precinto.");
         hacerScrollAlInicio();
         return;
       }
 
       if (esModoSalida && numTractoS.trim() == "") {
-        alert("Agrega el número de tracto de salida");
+        missingComp("Agrega el número de tracto de salida.");
+        hacerScrollAlInicio();
+        return;
+      }
+
+      if (esModoSalida && salida.trim() == "") {
+        missingComp("Agrega el auditor de salida.");
         hacerScrollAlInicio();
         return;
       }
@@ -243,9 +277,11 @@ export default function Caja() {
 
       const url = esModoSalida
         ? `${API_URL}/api/inspecciones/${id}`
-        : `${API_URL}/api/inspecciones`;
+        : estado == "editar"
+          ? `${API_URL}/api/inspecciones/${id}/editar`
+          : `${API_URL}/api/inspecciones`;
 
-      const method = esModoSalida ? "PUT" : "POST";
+      const method = esModoSalida || estado == "editar" ? "PUT" : "POST";
 
       const bodyPayload = esModoSalida
         ? {
@@ -253,8 +289,10 @@ export default function Caja() {
             comentarios_salida: comentSalida,
             firma_op_s: null,
             firma_ay_s: null,
+            imagen_conductor: null,
             danos: hayDanos,
             inspeccion: formData,
+            salida_por: salida,
           }
         : {
             linea_transportista: lineaTrs,
@@ -269,7 +307,6 @@ export default function Caja() {
             firma_op_e: null,
             firma_ay_e: null,
             imagen_danos: [],
-            imagen_conductor: null,
             inspeccion: formData,
           };
 
@@ -283,6 +320,8 @@ export default function Caja() {
       setLoading(false);
       setMLoading(false);
 
+      hacerScrollAlInicio();
+
       if (!response.ok) {
         const detalleTexto = Array.isArray(result.detail)
           ? result.detail
@@ -292,10 +331,11 @@ export default function Caja() {
         throw new Error(detalleTexto);
       }
 
-      alert(
+      successful(
         `Inspección #${result.id} guardada (Daños: ${hayDanos ? "SÍ" : "NO"})`,
       );
-      esModoSalida
+
+      esModoSalida || estado == "editar"
         ? router.replace("/formatoInsCaja/historico")
         : [
             setAuditor(""),
@@ -308,9 +348,51 @@ export default function Caja() {
             setComentEntrada(""),
             setFormData(crearEstadoInicial),
           ];
-      hacerScrollAlInicio();
     } catch (error: any) {
-      alert(`Error al conectar: ${error?.message ?? String(error)}`);
+      errorMessage(`Error al conectar: ${error?.message ?? String(error)}`);
+    }
+  };
+
+  function arrayBufferToBase64(buffer: ArrayBuffer): string {
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  }
+
+  const handleExportarPdf = async (inspeccionId: string | undefined) => {
+    if (!inspeccionId) return;
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/inspecciones/${inspeccionId}/pdf`,
+      );
+      if (!response.ok) {
+        throw new Error("No se pudo generar el PDF.");
+      }
+
+      const buffer = await response.arrayBuffer();
+      const base64Data = arrayBufferToBase64(buffer);
+
+      const archivoPdf = new File(
+        Paths.document,
+        `inspeccion_${inspeccionId}.pdf`,
+      );
+      archivoPdf.write(base64Data, { encoding: "base64" });
+
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(archivoPdf.uri, {
+          mimeType: "application/pdf",
+          dialogTitle: `Reporte de inspección #${inspeccionId}`,
+        });
+      } else {
+        Alert.alert("PDF generado", `Guardado en: ${archivoPdf.uri}`);
+      }
+    } catch (error: any) {
+      Alert.alert("Error", error.message || "Error al exportar el PDF.");
     }
   };
 
@@ -352,21 +434,56 @@ export default function Caja() {
         setNumPrecinto(data.numero_precinto);
         setComentEntrada(data.comentarios_entrada ?? "");
         setComentSalida(data.comentarios_salida ?? "");
+        setSalida(data.salida_por ?? "");
 
-        // Carga las 80 respuestas (entradas previas + salidas) directamente en el formulario
         if (data.inspeccion) {
           setFormData(data.inspeccion);
         }
       } catch (error: any) {
-        alert(`Error al cargar: ${error.message}`);
+        errorMessage(`Error al cargar: ${error.message}`);
       }
     };
 
     cargarInspeccion();
   }, [id]);
 
+  useEffect(() => {
+    const cajaLimpia = numCaja.trim();
+    if (!cajaLimpia || estado === "reporte" || esModoSalida) {
+      setPendientesCaja([]);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ caja: cajaLimpia });
+        const res = await fetch(
+          `${API_URL}/api/inspecciones/entrada-pendiente?${params.toString()}`,
+        );
+
+        if (!res.ok) {
+          throw new Error("No se pudo verificar el número de caja.");
+        }
+
+        const data: {
+          existe: boolean;
+          pendientes?: EntradaPendiente[];
+        } = await res.json();
+
+        if (data.existe && data.pendientes?.length) {
+          setPendientesCaja(data.pendientes);
+        } else {
+          setPendientesCaja([]);
+        }
+      } catch (error: any) {
+        errorMessage(`Error al verificar la caja: ${error.message}`);
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [numCaja, estado, esModoSalida]);
+
   const hacerScrollAlFinal = () => {
-    // Pequeño delay para dar tiempo a que el teclado termine de desplegarse en Android
     setTimeout(() => {
       scrollViewRef.current?.scrollToEnd({ animated: true });
     }, 150);
@@ -376,7 +493,6 @@ export default function Caja() {
     scrollViewRef.current?.scrollTo({ y: 0, animated: true });
   };
 
-  // Función pura que evalúa los 80 campos + las fotos
   const evaluarDanos = (
     datosInspeccion: EstadoFormulario,
     fotosDanos: string[] = [],
@@ -409,7 +525,7 @@ export default function Caja() {
           <Pressable
             style={globalSt.menuButton}
             onPress={() => {
-              if (soloLectura != null) {
+              if (estado) {
                 router.replace("/formatoInsCaja/historico");
               } else {
                 router.replace("/");
@@ -417,10 +533,42 @@ export default function Caja() {
             }}
           >
             <Text style={globalSt.buttonTitle}>
-              {soloLectura != null ? "Histórico" : "Inicio"}
+              {estado ? "Histórico" : "Inicio"}
             </Text>
           </Pressable>
         </View>
+
+        {hayExcepcion && (
+          <View
+            style={{
+              position: "absolute",
+              zIndex: 2,
+              top: 10,
+              right: 10,
+              justifyContent: "center",
+            }}
+          >
+            <SwitchExcepcion
+              visible={hayExcepcion}
+              value={excepcion}
+              onToggle={() => setExcepcion((prev) => !prev)}
+            />
+          </View>
+        )}
+
+        {estado == "reporte" && (
+          <View style={globalSt.botonExportar}>
+            <Pressable
+              style={globalSt.exportButton}
+              onPress={() => {
+                handleExportarPdf(id);
+              }}
+            >
+              <FileText color={"white"} />
+            </Pressable>
+          </View>
+        )}
+
         <View style={globalSt.container}>
           <View
             style={{
@@ -438,7 +586,7 @@ export default function Caja() {
                   valueField="nombre"
                   value={lineaTrs}
                   onChange={(item) => setLineaTrs(item.nombre)}
-                  disable={soloLectura == "true" ? true : false || esModoSalida}
+                  disable={estado == "salida" || estado == "reporte"}
                 />
               </View>
 
@@ -455,91 +603,187 @@ export default function Caja() {
                     minHeight: 35,
                   }}
                   onChangeText={setAuditor}
-                  readOnly={
-                    soloLectura == "true" ? true : false || esModoSalida
-                  }
-                ></TextInput>
+                  readOnly={estado ? true : false}
+                />
               </View>
+
+              {(estado == "salida" || estado == "reporte") && (
+                <View style={{ paddingVertical: 20, width: 250 }}>
+                  <Text style={{ paddingVertical: 5 }}>
+                    Auditor de yarda de salida:
+                  </Text>
+                  <TextInput
+                    maxLength={50}
+                    value={salida}
+                    style={{
+                      padding: 3,
+                      borderColor: "black",
+                      borderWidth: 2,
+                      borderStyle: "solid",
+                      minHeight: 35,
+                    }}
+                    onChangeText={setSalida}
+                    readOnly={estado == "reporte"}
+                  />
+                </View>
+              )}
             </View>
 
-            <View style={{ flexDirection: "row", gap: 40 }}>
-              <View style={{ flexDirection: "column" }}>
-                <View style={{ paddingVertical: 20, width: 100 }}>
-                  <Text style={{ paddingVertical: 5 }}>No. de caja:</Text>
+            <View style={globalSt.contenedorCaja}>
+              <View style={globalSt.filaCaja}>
+                <View style={globalSt.espacioCaja}>
+                  <Text style={globalSt.labelCaja}>No. de caja:</Text>
                   <TextInput
                     maxLength={6}
                     inputMode="numeric"
                     keyboardType="numeric"
                     value={numCaja}
                     onChangeText={setNumCaja}
-                    style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
-                    readOnly={
-                      soloLectura == "true" ? true : false || esModoSalida
-                    }
+                    style={globalSt.inputsCaja}
+                    readOnly={estado ? true : false}
                   />
                 </View>
 
-                <View style={{ paddingVertical: 20, width: 100 }}>
-                  <Text style={{ paddingVertical: 5 }}>Tipo de caja:</Text>
+                {pendientesCaja.length > 0 && !estado && !esModoSalida && (
+                  <View
+                    style={{
+                      marginTop: 8,
+                      padding: 10,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor: "#fecaca",
+                      backgroundColor: "#fef2f2",
+                      gap: 8,
+                    }}
+                  >
+                    <Text style={{ fontWeight: "700", color: "#991b1b" }}>
+                      Entradas sin salida
+                    </Text>
+
+                    {pendientesCaja.map((item) => (
+                      <View
+                        key={item.id}
+                        style={{
+                          flexDirection: "row",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          paddingVertical: 4,
+                          borderTopWidth: 1,
+                          borderTopColor: "#fee2e2",
+                        }}
+                      >
+                        <Text style={{ color: "#7f1d1d", fontSize: 13 }}>
+                          ID #{item.id}{" "}
+                          {item.numero_economico
+                            ? `• Tracto ${item.numero_economico}`
+                            : ""}
+                        </Text>
+
+                        {/* <Pressable
+                          style={{
+                            backgroundColor: "#dc2626",
+                            paddingHorizontal: 10,
+                            paddingVertical: 6,
+                            borderRadius: 6,
+                          }}
+                          onPress={() => {
+                            router.replace({
+                              pathname: "/formatoInsCaja/caja",
+                              params: {
+                                id: String(item.id),
+                                estado: "salida",
+                              },
+                            });
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: "#ffffff",
+                              fontWeight: "700",
+                              fontSize: 12,
+                            }}
+                          >
+                            Dar salida
+                          </Text>
+                        </Pressable> */}
+                      </View>
+                    ))}
+
+                    <Pressable
+                      style={{ alignSelf: "flex-start", paddingTop: 2 }}
+                      onPress={() => {
+                        router.replace({
+                          pathname: "/formatoInsCaja/historico",
+                          params: { caja: numCaja.trim() },
+                        });
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: "#1d4ed8",
+                          fontWeight: "600",
+                          fontSize: 13,
+                        }}
+                      >
+                        Buscar en histórico
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+
+                <View style={globalSt.espacioCaja}>
+                  <Text style={globalSt.labelCaja}>Tipo de caja:</Text>
                   <SelectorTipoC
                     valor={tipoC}
                     onChange={(item) => {
                       setTipoC(item);
                     }}
-                    style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
-                    disabled={
-                      soloLectura == "true" ? true : false || esModoSalida
-                    }
+                    style={globalSt.inputsCaja}
+                    readOnly={estado == "salida" || estado == "reporte"}
                   />
                 </View>
               </View>
 
-              <View style={{ flexDirection: "column" }}>
-                <View style={{ paddingVertical: 20, width: 120 }}>
-                  <Text style={{ paddingVertical: 5 }}>Tracto de entrada:</Text>
+              <View style={globalSt.filaCaja}>
+                <View style={globalSt.espacioCaja}>
+                  <Text style={globalSt.labelCaja}>Tracto Entrada:</Text>
                   <TextInput
                     maxLength={6}
                     inputMode="numeric"
                     keyboardType="numeric"
                     value={numTractoE}
                     onChangeText={setNumTractoE}
-                    style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
-                    readOnly={
-                      soloLectura == "true" ? true : false || esModoSalida
-                    }
+                    style={globalSt.inputsCaja}
+                    readOnly={estado ? true : false}
                   />
                 </View>
 
-                <View style={{ paddingVertical: 20, width: 120 }}>
-                  <Text style={{ paddingVertical: 5 }}>Tracto de salida:</Text>
+                <View style={globalSt.espacioCaja}>
+                  <Text style={globalSt.labelCaja}>Tracto Salida:</Text>
                   <TextInput
                     maxLength={6}
                     inputMode="numeric"
                     keyboardType="numeric"
                     value={numTractoS}
                     onChangeText={setNumTractoS}
-                    style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
-                    editable={
-                      esModoSalida && soloLectura == "false" ? true : false
-                    }
+                    style={globalSt.inputsCaja}
+                    readOnly={!estado || estado != "salida"}
                   />
                 </View>
               </View>
 
-              <View style={{ flexDirection: "column" }}>
-                <View style={{ paddingVertical: 20, width: 120 }}>
-                  <Text style={{ paddingVertical: 5 }}>Recorrido de ejes:</Text>
+              <View style={globalSt.filaCaja}>
+                <View style={globalSt.espacioCaja}>
+                  <Text style={globalSt.labelCaja}>Recorrido de ejes:</Text>
                   <Pressable
                     onPress={recorrido}
-                    style={{
-                      padding: 5,
-                      borderWidth: 2,
-                      borderColor: "black",
-                      backgroundColor: `${ejes ? "#88ff8c" : "#ff8888"}`,
-                    }}
-                    disabled={
-                      soloLectura == "true" ? true : false || esModoSalida
-                    }
+                    style={[
+                      globalSt.inputsCaja,
+                      {
+                        backgroundColor: `${ejes ? "#88ff8c" : "#ff8888"}`,
+                      },
+                    ]}
+                    disabled={estado ? true : false}
                   >
                     <Text
                       style={{
@@ -551,18 +795,16 @@ export default function Caja() {
                   </Pressable>
                 </View>
 
-                <View style={{ paddingVertical: 20, width: 120 }}>
-                  <Text style={{ paddingVertical: 5 }}>No. de precinto:</Text>
+                <View style={globalSt.espacioCaja}>
+                  <Text style={globalSt.labelCaja}>No. de precinto:</Text>
                   <TextInput
                     maxLength={20}
                     inputMode="numeric"
                     keyboardType="numeric"
                     value={numPrecinto}
                     onChangeText={setNumPrecinto}
-                    style={{ borderWidth: 2, borderColor: "black", padding: 5 }}
-                    readOnly={
-                      soloLectura == "true" ? true : false || esModoSalida
-                    }
+                    style={globalSt.inputsCaja}
+                    readOnly={estado ? true : false}
                   />
                 </View>
               </View>
@@ -629,7 +871,7 @@ export default function Caja() {
                     }
                   }}
                   style={globalSt.celdaEnt}
-                  disabled={soloLectura == "true" ? true : false}
+                  disabled={estado == "reporte" ? true : false}
                 />
                 <SelectorEstado
                   valor={formData[seccion.key][index].salida}
@@ -639,7 +881,7 @@ export default function Caja() {
                     }
                   }}
                   style={globalSt.celdaSal}
-                  disabled={soloLectura == "true" ? true : false}
+                  disabled={estado == "reporte" ? true : false}
                 />
               </View>
             ))}
@@ -666,7 +908,7 @@ export default function Caja() {
                 minHeight: 90,
                 padding: 4,
               }}
-              editable={!esModoSalida && soloLectura != "true" ? true : false}
+              readOnly={estado == "salida" || estado == "reporte"}
             />
           </View>
 
@@ -689,12 +931,12 @@ export default function Caja() {
                 minHeight: 90,
                 padding: 4,
               }}
-              editable={esModoSalida && soloLectura == "false" ? true : false}
+              readOnly={estado != "salida"}
             />
           </View>
         </View>
 
-        {soloLectura != "true" ? (
+        {estado != "reporte" ? (
           <View
             style={{
               width: "50%",
@@ -709,9 +951,7 @@ export default function Caja() {
               disabled={loading}
             />
           </View>
-        ) : (
-          <View></View>
-        )}
+        ) : undefined}
       </ScrollView>
       {(mLoading || loading) && (
         <View
@@ -736,17 +976,3 @@ export default function Caja() {
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  wrapper: {
-    alignSelf: "center",
-  },
-  spinner: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 4,
-    borderColor: "#ccc",
-    borderTopColor: "#2e5eff",
-  },
-});

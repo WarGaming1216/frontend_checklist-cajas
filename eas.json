@@ -15,7 +15,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://backend-checklist-zinergia.onrender.com"
       },
-      "distribution": "internal"
+      "distribution": "internal",
+      "autoIncrement": true
     },
     "production": {
       "android": {

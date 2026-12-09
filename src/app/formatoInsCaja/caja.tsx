@@ -1,10 +1,13 @@
+import { CamaraDanosModal } from "@/components/CamaraDanosModal";
+import { GaleriaDanosPreview } from "@/components/GaleriaDanosPreview";
 import { SelectorEstado } from "@/components/PressableEntSal";
 import { SelectorTipoC } from "@/components/PressableTipoC";
+import Spinner from "@/components/Spinner";
 import SwitchExcepcion from "@/components/Switch";
 import { File, Paths } from "expo-file-system";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { FileText } from "lucide-react-native";
+import { FileText, Plus } from "lucide-react-native";
 import { ComponentRef, useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -19,13 +22,6 @@ import {
   View,
 } from "react-native";
 import { Dropdown } from "react-native-element-dropdown";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
 import globalSt from "../../styles/styles";
 
 const missingComp = (contenido: string) => {
@@ -146,6 +142,20 @@ interface CeldaForm {
   salida: string;
 }
 
+interface FotoDano {
+  url: string;
+  public_id?: string;
+  seccionKey: SeccionKey;
+  itemNombre: string;
+  momento: "entrada" | "salida";
+}
+
+interface ObjetivoFoto {
+  seccionKey: SeccionKey;
+  itemNombre: string;
+  momento: "entrada" | "salida";
+}
+
 interface EntradaPendiente {
   id: number;
   numero_caja: string;
@@ -166,31 +176,6 @@ const crearEstadoInicial = (): EstadoFormulario => {
   }
   return inicial;
 };
-
-function Spinner() {
-  const rotacion = useSharedValue(0);
-
-  useEffect(() => {
-    rotacion.value = withRepeat(
-      withTiming(360, {
-        duration: 800,
-        easing: Easing.linear,
-      }),
-      -1,
-      false,
-    );
-  }, [rotacion]);
-
-  const estiloAnimado = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotacion.value}deg` }],
-  }));
-
-  return (
-    <View style={globalSt.wrapper}>
-      <Animated.View style={[globalSt.spinner, estiloAnimado]} />
-    </View>
-  );
-}
 
 export default function Caja() {
   const { id, estado } = useLocalSearchParams<{
@@ -221,6 +206,11 @@ export default function Caja() {
   const inputEntradaRef = useRef<ComponentRef<typeof TextInput>>(null);
   const inputSalidaRef = useRef<ComponentRef<typeof TextInput>>(null);
 
+  const [fotosDanos, setFotosDanos] = useState<FotoDano[]>([]);
+  const [camaraVisible, setCamaraVisible] = useState(false);
+  const urlsPreview = fotosDanos.map((f) => f.url);
+  const [objetivoFoto, setObjetivoFoto] = useState<ObjetivoFoto | null>(null);
+
   const [formData, setFormData] =
     useState<EstadoFormulario>(crearEstadoInicial);
 
@@ -239,8 +229,10 @@ export default function Caja() {
   };
 
   const handleGuardar = async () => {
-    const fotosDanos: string[] = [];
-    const hayDanos = evaluarDanos(formData, fotosDanos);
+    const hayDanos = evaluarDanos(
+      formData,
+      fotosDanos.map((f) => f.url),
+    );
     try {
       if (auditor.trim() == "") {
         missingComp("No hay un auditor asignado al checklist.");
@@ -289,6 +281,7 @@ export default function Caja() {
             comentarios_salida: comentSalida,
             firma_op_s: null,
             firma_ay_s: null,
+            imagen_danos: fotosDanos,
             imagen_conductor: null,
             danos: hayDanos,
             inspeccion: formData,
@@ -306,7 +299,7 @@ export default function Caja() {
             comentarios_entrada: comentEntrada,
             firma_op_e: null,
             firma_ay_e: null,
-            imagen_danos: [],
+            imagen_danos: fotosDanos,
             inspeccion: formData,
           };
 
@@ -335,22 +328,54 @@ export default function Caja() {
         `Inspección #${result.id} guardada (Daños: ${hayDanos ? "SÍ" : "NO"})`,
       );
 
-      esModoSalida || estado == "editar"
-        ? router.replace("/formatoInsCaja/historico")
-        : [
-            setAuditor(""),
-            setNumCaja(""),
-            setNumTractoE(""),
-            setNumPrecinto(""),
-            setLineaTrs("Flota interna"),
-            setTipoC("40"),
-            setEjes(true),
-            setComentEntrada(""),
-            setFormData(crearEstadoInicial),
-          ];
+      if (esModoSalida || estado == "editar") {
+        router.replace("/formatoInsCaja/historico");
+      } else {
+        setAuditor("");
+        setNumCaja("");
+        setNumTractoE("");
+        setNumPrecinto("");
+        setLineaTrs("Flota interna");
+        setTipoC("40");
+        setEjes(true);
+        setFotosDanos([]);
+        setComentEntrada("");
+        setFormData(crearEstadoInicial());
+      }
     } catch (error: any) {
       errorMessage(`Error al conectar: ${error?.message ?? String(error)}`);
     }
+  };
+
+  const handleEliminarFoto = async (indexAEliminar: number) => {
+    Alert.alert(
+      "Borrar imagen",
+      "¿Está seguro de que quiere borrar esa imagen?",
+      [
+        { text: "Cancelar" },
+        {
+          text: "Ok",
+          onPress: async () => {
+            const objetivo = fotosDanos[indexAEliminar];
+            setFotosDanos((prev) =>
+              prev.filter((_, idx) => idx !== indexAEliminar),
+            );
+
+            if (objetivo?.public_id) {
+              try {
+                await fetch(`${API_URL}/api/uploads/dano/eliminar`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ public_id: objetivo.public_id }),
+                });
+              } catch {
+                // Si falla la red al borrar en la nube, ya salió de la inspección actual
+              }
+            }
+          },
+        },
+      ],
+    );
   };
 
   function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -396,10 +421,6 @@ export default function Caja() {
     }
   };
 
-  function recorrido() {
-    ejes ? setEjes(false) : setEjes(true);
-  }
-
   useEffect(() => {
     const hideEvent =
       Platform.OS === "android" ? "keyboardDidHide" : "keyboardWillHide";
@@ -435,6 +456,34 @@ export default function Caja() {
         setComentEntrada(data.comentarios_entrada ?? "");
         setComentSalida(data.comentarios_salida ?? "");
         setSalida(data.salida_por ?? "");
+
+        const rawDanos = Array.isArray(data.imagen_danos)
+          ? data.imagen_danos
+          : [];
+
+        const fotosCargadas: FotoDano[] = rawDanos
+          .map((item: any) => {
+            if (typeof item === "string") {
+              return { url: item };
+            }
+            if (
+              item &&
+              typeof item === "object" &&
+              typeof item.url === "string"
+            ) {
+              return {
+                url: item.url,
+                public_id: item.public_id,
+                seccionKey: (item.seccionKey as SeccionKey) || "frontal",
+                itemNombre: item.itemNombre || "General",
+                momento: item.momento === "salida" ? "salida" : "entrada",
+              };
+            }
+            return null;
+          })
+          .filter((item: FotoDano): item is FotoDano => Boolean(item?.url));
+
+        setFotosDanos(fotosCargadas);
 
         if (data.inspeccion) {
           setFormData(data.inspeccion);
@@ -678,34 +727,6 @@ export default function Caja() {
                             ? `• Tracto ${item.numero_economico}`
                             : ""}
                         </Text>
-
-                        {/* <Pressable
-                          style={{
-                            backgroundColor: "#dc2626",
-                            paddingHorizontal: 10,
-                            paddingVertical: 6,
-                            borderRadius: 6,
-                          }}
-                          onPress={() => {
-                            router.replace({
-                              pathname: "/formatoInsCaja/caja",
-                              params: {
-                                id: String(item.id),
-                                estado: "salida",
-                              },
-                            });
-                          }}
-                        >
-                          <Text
-                            style={{
-                              color: "#ffffff",
-                              fontWeight: "700",
-                              fontSize: 12,
-                            }}
-                          >
-                            Dar salida
-                          </Text>
-                        </Pressable> */}
                       </View>
                     ))}
 
@@ -776,7 +797,7 @@ export default function Caja() {
                 <View style={globalSt.espacioCaja}>
                   <Text style={globalSt.labelCaja}>Recorrido de ejes:</Text>
                   <Pressable
-                    onPress={recorrido}
+                    onPress={() => setEjes((prev) => !prev)}
                     style={[
                       globalSt.inputsCaja,
                       {
@@ -834,57 +855,114 @@ export default function Caja() {
               <View
                 style={[
                   globalSt.celdaSal,
-                  { borderTopColor: "black", borderTopWidth: 2 },
+                  {
+                    borderTopColor: "black",
+                    borderTopWidth: 2,
+                    borderRightWidth: estado === "reporte" ? 2 : 0,
+                    borderRightColor: estado === "reporte" ? "black" : "",
+                  },
                 ]}
               >
                 <Text>SALIDAS</Text>
               </View>
 
-              {/* {seccion.imagen && (
+              {estado !== "reporte" && (
                 <View
-                  style={[
-                    { position: "absolute", zIndex: 1 },
-                    seccion.imgStyle,
-                  ]}
+                  style={{
+                    padding: 5,
+                    width: "12%",
+                    alignItems: "center",
+                    borderBottomColor: "#0f172a",
+                    borderBottomWidth: 2,
+                    borderLeftColor: "#0f172a",
+                    borderLeftWidth: 2,
+                    borderRightColor: "#0f172a",
+                    borderRightWidth: 2,
+                    borderTopColor: "#0f172a",
+                    borderTopWidth: 2,
+                  }}
                 >
-                  <Image
-                    style={{
-                      width: seccion.imgStyle.width,
-                      height: seccion.imgStyle.height,
-                    }}
-                    source={seccion.imagen}
-                  />
+                  <Text>IMAGEN</Text>
                 </View>
-              )} */}
+              )}
             </View>
 
-            {seccion.items.map((item, index) => (
-              <View style={globalSt.fila} key={item}>
-                <View style={globalSt.celdaEst}>
-                  <Text>{item}</Text>
+            {seccion.items.map((item, index) => {
+              const momentosIgnorados = ["B", "N/A", ""];
+              const entVal = (formData[seccion.key][index].entrada || "")
+                .trim()
+                .toUpperCase();
+              const salVal = (formData[seccion.key][index].salida || "")
+                .trim()
+                .toUpperCase();
+
+              const tieneEntDistinto = !momentosIgnorados.includes(entVal);
+              const tieneSalDistinto = !momentosIgnorados.includes(salVal);
+              const mostrarPlus = tieneEntDistinto || tieneSalDistinto;
+              const fotosDelElemento = fotosDanos.filter(
+                (f) => f.seccionKey === seccion.key && f.itemNombre === item,
+              );
+              return (
+                <View style={globalSt.fila} key={item}>
+                  <View style={globalSt.celdaEst}>
+                    <Text>{item}</Text>
+                  </View>
+                  <SelectorEstado
+                    valor={formData[seccion.key][index].entrada}
+                    onChange={(nuevo) => {
+                      if (!esModoSalida) {
+                        actualizarCelda(seccion.key, index, "entrada", nuevo);
+                      }
+                    }}
+                    style={globalSt.celdaEnt}
+                    disabled={estado == "reporte" ? true : false}
+                  />
+                  <SelectorEstado
+                    valor={formData[seccion.key][index].salida}
+                    onChange={(nuevo) => {
+                      if (esModoSalida) {
+                        actualizarCelda(seccion.key, index, "salida", nuevo);
+                      }
+                    }}
+                    style={[
+                      globalSt.celdaSal,
+                      {
+                        borderRightWidth: estado === "reporte" ? 2 : 0,
+                        borderRightColor: estado === "reporte" ? "black" : "",
+                      },
+                    ]}
+                    disabled={estado == "reporte" ? true : false}
+                  />
+                  {estado !== "reporte" && (
+                    <View style={globalSt.celdaImg}>
+                      {mostrarPlus && (
+                        <Pressable
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 5,
+                          }}
+                          onPress={() => {
+                            setObjetivoFoto({
+                              seccionKey: seccion.key,
+                              itemNombre: item,
+                              momento:
+                                esModoSalida && tieneSalDistinto
+                                  ? "salida"
+                                  : "entrada",
+                            });
+                            setCamaraVisible(true);
+                          }}
+                        >
+                          <Plus color={"green"} />
+                          <Text>({fotosDelElemento.length})</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  )}
                 </View>
-                <SelectorEstado
-                  valor={formData[seccion.key][index].entrada}
-                  onChange={(nuevo) => {
-                    if (!esModoSalida) {
-                      actualizarCelda(seccion.key, index, "entrada", nuevo);
-                    }
-                  }}
-                  style={globalSt.celdaEnt}
-                  disabled={estado == "reporte" ? true : false}
-                />
-                <SelectorEstado
-                  valor={formData[seccion.key][index].salida}
-                  onChange={(nuevo) => {
-                    if (esModoSalida) {
-                      actualizarCelda(seccion.key, index, "salida", nuevo);
-                    }
-                  }}
-                  style={globalSt.celdaSal}
-                  disabled={estado == "reporte" ? true : false}
-                />
-              </View>
-            ))}
+              );
+            })}
           </View>
         ))}
 
@@ -936,6 +1014,17 @@ export default function Caja() {
           </View>
         </View>
 
+        {fotosDanos.length > 0 && (
+          <View style={globalSt.fila}>
+            <View style={globalSt.container}>
+              <GaleriaDanosPreview
+                urls={urlsPreview}
+                onEliminar={handleEliminarFoto}
+              />
+            </View>
+          </View>
+        )}
+
         {estado != "reporte" ? (
           <View
             style={{
@@ -953,26 +1042,28 @@ export default function Caja() {
           </View>
         ) : undefined}
       </ScrollView>
-      {(mLoading || loading) && (
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.38)",
-            zIndex: 3,
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-        >
-          <Text style={{ fontSize: 48, color: "#fff", marginBottom: 16 }}>
-            Cargando...
-          </Text>
-          <Spinner />
-        </View>
-      )}
+      {(mLoading || loading) && <Spinner />}
+      <CamaraDanosModal
+        visible={camaraVisible}
+        apiUrl={API_URL}
+        onClose={() => {
+          setCamaraVisible(false);
+          setObjetivoFoto(null);
+        }}
+        onFotoSubida={(foto) => {
+          setFotosDanos((prev) => [
+            ...prev,
+            {
+              ...foto,
+              seccionKey: objetivoFoto?.seccionKey ?? "frontal",
+              itemNombre: objetivoFoto?.itemNombre ?? "General",
+              momento:
+                objetivoFoto?.momento ?? (esModoSalida ? "salida" : "entrada"),
+            },
+          ]);
+          setObjetivoFoto(null);
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

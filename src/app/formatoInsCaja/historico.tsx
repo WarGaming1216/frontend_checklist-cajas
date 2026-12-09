@@ -1,4 +1,5 @@
 import { formatearFecha } from "@/components/formatearFecha";
+import Spinner from "@/components/Spinner";
 import { Ionicons } from "@expo/vector-icons";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -12,13 +13,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
 import globalSt from "../../styles/styles";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://192.168.88.206:8000";
@@ -38,31 +32,6 @@ interface InspeccionResumen {
   creado_en: string;
   editado_en: string | null;
   danos: boolean;
-}
-
-function Spinner() {
-  const rotacion = useSharedValue(0);
-
-  useEffect(() => {
-    rotacion.value = withRepeat(
-      withTiming(360, {
-        duration: 800,
-        easing: Easing.linear,
-      }),
-      -1,
-      false,
-    );
-  }, [rotacion]);
-
-  const estiloAnimado = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotacion.value}deg` }],
-  }));
-
-  return (
-    <View style={globalSt.wrapper}>
-      <Animated.View style={[globalSt.spinner, estiloAnimado]} />
-    </View>
-  );
 }
 
 export default function Historico() {
@@ -605,24 +574,7 @@ export default function Historico() {
           }
         />
       ) : (
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.38)",
-            zIndex: 3,
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-        >
-          <Text style={{ fontSize: 48, color: "#fff", marginBottom: 16 }}>
-            Cargando...
-          </Text>
-          <Spinner />
-        </View>
+        <Spinner />
       )}
 
       <View style={{ marginBottom: 10 }} />

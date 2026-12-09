@@ -2,7 +2,7 @@
   "expo": {
     "name": "Checklists Zinergia",
     "slug": "checklists-zinergia",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "checklistformatoinspeccioncajas",
@@ -19,7 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.zinergia.checklists",
-      "versionCode": 2
+      "versionCode": 3
     },
     "web": {
       "output": "server",
@@ -33,6 +33,15 @@
           "backgroundColor": "#208AEF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera",
+          "microphonePermission": "Allow $(PRODUCT_NAME) to access your microphone",
+          "recordAudioAndroid": true,
+          "barcodeScannerEnabled": true
         }
       ],
       "@react-native-community/datetimepicker",

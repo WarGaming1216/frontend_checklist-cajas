@@ -516,7 +516,7 @@ const globalSt = StyleSheet.create({
   },
   celdaEst: {
     padding: 5,
-    width: "75%",
+    width: "50%",
     borderBottomColor: "#0f172a",
     borderBottomWidth: 2,
     borderLeftColor: "#0f172a",
@@ -524,7 +524,7 @@ const globalSt = StyleSheet.create({
   },
   celdaEnt: {
     padding: 5,
-    width: 90,
+    width: "19%",
     alignItems: "center",
     borderBottomColor: "#0f172a",
     borderBottomWidth: 2,
@@ -533,7 +533,16 @@ const globalSt = StyleSheet.create({
   },
   celdaSal: {
     padding: 5,
-    width: 90,
+    width: "19%",
+    alignItems: "center",
+    borderBottomColor: "#0f172a",
+    borderBottomWidth: 2,
+    borderLeftColor: "#0f172a",
+    borderLeftWidth: 2,
+  },
+  celdaImg: {
+    padding: 5,
+    width: "12%",
     alignItems: "center",
     borderBottomColor: "#0f172a",
     borderBottomWidth: 2,

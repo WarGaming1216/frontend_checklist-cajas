@@ -196,7 +196,6 @@ export default function Caja() {
   const [hayExcepcion, setHayExcepcion] = useState(false);
   const [excepcion, setExcepcion] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [mLoading, setMLoading] = useState(false);
   const [pendientesCaja, setPendientesCaja] = useState<EntradaPendiente[]>([]);
 
   const router = useRouter();
@@ -229,10 +228,7 @@ export default function Caja() {
   };
 
   const handleGuardar = async () => {
-    const hayDanos = evaluarDanos(
-      formData,
-      fotosDanos.map((f) => f.url),
-    );
+    const hayDanos = evaluarDanos(fotosDanos.map((f) => f.url));
     try {
       if (auditor.trim() == "") {
         missingComp("No hay un auditor asignado al checklist.");
@@ -263,9 +259,6 @@ export default function Caja() {
       }
 
       setLoading(true);
-      if (loading) {
-        setMLoading(true);
-      }
 
       const url = esModoSalida
         ? `${API_URL}/api/inspecciones/${id}`
@@ -310,8 +303,6 @@ export default function Caja() {
       });
 
       const result = await response.json();
-      setLoading(false);
-      setMLoading(false);
 
       hacerScrollAlInicio();
 
@@ -344,6 +335,8 @@ export default function Caja() {
       }
     } catch (error: any) {
       errorMessage(`Error al conectar: ${error?.message ?? String(error)}`);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -356,6 +349,8 @@ export default function Caja() {
         {
           text: "Ok",
           onPress: async () => {
+            setLoading(true);
+
             const objetivo = fotosDanos[indexAEliminar];
             setFotosDanos((prev) =>
               prev.filter((_, idx) => idx !== indexAEliminar),
@@ -370,6 +365,8 @@ export default function Caja() {
                 });
               } catch {
                 // Si falla la red al borrar en la nube, ya salió de la inspección actual
+              } finally {
+                setLoading(false);
               }
             }
           },
@@ -399,13 +396,12 @@ export default function Caja() {
         throw new Error("No se pudo generar el PDF.");
       }
 
+      setLoading(true);
+
       const buffer = await response.arrayBuffer();
       const base64Data = arrayBufferToBase64(buffer);
 
-      const archivoPdf = new File(
-        Paths.document,
-        `inspeccion_${inspeccionId}.pdf`,
-      );
+      const archivoPdf = new File(Paths.document, `caja_${numCaja}.pdf`);
       archivoPdf.write(base64Data, { encoding: "base64" });
 
       if (await Sharing.isAvailableAsync()) {
@@ -418,6 +414,8 @@ export default function Caja() {
       }
     } catch (error: any) {
       Alert.alert("Error", error.message || "Error al exportar el PDF.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -439,6 +437,7 @@ export default function Caja() {
     if (!id) return;
 
     const cargarInspeccion = async () => {
+      setLoading(true);
       try {
         const res = await fetch(`${API_URL}/api/inspecciones/${id}`);
         if (!res.ok) throw new Error("No se pudo cargar la inspección");
@@ -490,6 +489,8 @@ export default function Caja() {
         }
       } catch (error: any) {
         errorMessage(`Error al cargar: ${error.message}`);
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -542,21 +543,10 @@ export default function Caja() {
     scrollViewRef.current?.scrollTo({ y: 0, animated: true });
   };
 
-  const evaluarDanos = (
-    datosInspeccion: EstadoFormulario,
-    fotosDanos: string[] = [],
-  ): boolean => {
-    const tieneDEnChecklist = Object.values(datosInspeccion).some((seccion) =>
-      seccion.some(
-        (celda) =>
-          celda.entrada.toUpperCase() === "D" ||
-          celda.salida.toUpperCase() === "D",
-      ),
-    );
-
+  const evaluarDanos = (fotosDanos: string[] = []): boolean => {
     const tieneFotos = fotosDanos.length > 0;
 
-    return tieneDEnChecklist || tieneFotos;
+    return tieneFotos;
   };
 
   return (
@@ -605,7 +595,7 @@ export default function Caja() {
           </View>
         )}
 
-        {estado == "reporte" && (
+        {estado && (
           <View style={globalSt.botonExportar}>
             <Pressable
               style={globalSt.exportButton}
@@ -1042,7 +1032,7 @@ export default function Caja() {
           </View>
         ) : undefined}
       </ScrollView>
-      {(mLoading || loading) && <Spinner />}
+      {loading && <Spinner />}
       <CamaraDanosModal
         visible={camaraVisible}
         apiUrl={API_URL}

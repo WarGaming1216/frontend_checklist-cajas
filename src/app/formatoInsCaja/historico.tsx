@@ -294,7 +294,7 @@ export default function Historico() {
           <View style={globalSt.cajaContainer}>
             <Text style={globalSt.cajaLabel}>CAJA</Text>
             <Text style={globalSt.cajaNumero}>#{item.numero_caja}</Text>
-            {item.danos && <Text style={globalSt.danoTag}>DAÑO</Text>}
+            {item.danos && <Text style={globalSt.danoTag}>FOTOS ANEXADAS</Text>}
           </View>
 
           <View style={globalSt.badge}>

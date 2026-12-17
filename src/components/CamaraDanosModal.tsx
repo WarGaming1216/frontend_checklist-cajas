@@ -41,7 +41,7 @@ export function CamaraDanosModal({
       const formData = new FormData();
       formData.append("file", archivo as any);
 
-      const response = await fetch(`${apiUrl}/api/test/upload-dano`, {
+      const response = await fetch(`${apiUrl}/api/cloudinary/upload-dano`, {
         method: "POST",
         body: formData,
       });

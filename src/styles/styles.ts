@@ -287,7 +287,7 @@ const globalSt = StyleSheet.create({
   },
   cajaContainer: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
     gap: 6,
   },
   cajaLabel: {
@@ -411,6 +411,11 @@ const globalSt = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 4,
   },
+  editButtonDisabled: {
+    borderRadius: "50%",
+    backgroundColor: "#7793df",
+    borderColor: "#53585e",
+  },
   departButton: {
     justifyContent: "center",
     flexDirection: "row",
@@ -517,6 +522,7 @@ const globalSt = StyleSheet.create({
   celdaEst: {
     padding: 5,
     width: "50%",
+    justifyContent: "center",
     borderBottomColor: "#0f172a",
     borderBottomWidth: 2,
     borderLeftColor: "#0f172a",
@@ -526,6 +532,7 @@ const globalSt = StyleSheet.create({
     padding: 5,
     width: "19%",
     alignItems: "center",
+    justifyContent: "center",
     borderBottomColor: "#0f172a",
     borderBottomWidth: 2,
     borderLeftColor: "#0f172a",
@@ -535,6 +542,7 @@ const globalSt = StyleSheet.create({
     padding: 5,
     width: "19%",
     alignItems: "center",
+    justifyContent: "center",
     borderBottomColor: "#0f172a",
     borderBottomWidth: 2,
     borderLeftColor: "#0f172a",
@@ -544,6 +552,7 @@ const globalSt = StyleSheet.create({
     padding: 5,
     width: "12%",
     alignItems: "center",
+    justifyContent: "center",
     borderBottomColor: "#0f172a",
     borderBottomWidth: 2,
     borderLeftColor: "#0f172a",

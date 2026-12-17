@@ -42,7 +42,7 @@ export default function Spinner() {
       }}
     >
       <Text style={{ fontSize: 48, color: "#fff", marginBottom: 16 }}>
-        Cargando...
+        Procesando...
       </Text>
       <View style={globalSt.wrapper}>
         <Animated.View style={[globalSt.spinner, estiloAnimado]} />

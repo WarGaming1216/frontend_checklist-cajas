@@ -20,6 +20,7 @@ const MENU_ITEMS: MenuItem[] = [
     subtitulo: "Sesión y datos del auditor",
     ruta: "/",
     icono: "person-circle-outline",
+    destacado: false,
   },
   {
     id: "entrada-caja",
@@ -36,6 +37,22 @@ const MENU_ITEMS: MenuItem[] = [
     ruta: "/formatoInsCaja/historico",
     icono: "clipboard-outline",
     destacado: true,
+  },
+  {
+    id: "bitacora",
+    titulo: "Bitácora",
+    subtitulo: "Consulta de entradas, ediciones y salidas en sistema",
+    ruta: "/",
+    icono: "reader-outline",
+    destacado: false,
+  },
+  {
+    id: "dashboard",
+    titulo: "Dashboard de cajas",
+    subtitulo: "Gráficas históricas de las cajas en sistema",
+    ruta: "/",
+    icono: "bar-chart-outline",
+    destacado: false,
   },
   {
     id: "hri-jack",
